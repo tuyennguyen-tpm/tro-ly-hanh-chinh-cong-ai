@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Trợ lý Hành chính công AI (Đồng hành Cổng DVC)",
+  "version": "1.0.0",
+  "description": "Hiện bảng hướng dẫn thủ tục hành chính & mở Trợ lý AI giọng nói ngay bên cạnh Cổng Dịch vụ công Quốc gia (dichvucong.gov.vn). Không đọc hay thu thập mật khẩu/VNeID.",
+  "permissions": ["sidePanel", "storage"],
+  "host_permissions": ["https://dichvucong.gov.vn/*"],
+  "icons": {
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Mở Trợ lý Hành chính công AI",
+    "default_icon": {
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://dichvucong.gov.vn/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Trợ lý Hành chính công AI</title>
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <header class="sp-header">
+      <div class="sp-title-row">
+        <span class="sp-icon">🏛️</span>
+        <div>
+          <h1>Trợ lý Hành chính công AI</h1>
+          <p>Đồng hành ngay cạnh Cổng Dịch vụ công Quốc gia</p>
+        </div>
+      </div>
+    </header>
+
+    <main class="sp-main">
+      <!-- Mở ứng dụng AI giọng nói & Camera đầy đủ -->
+      <section class="sp-card sp-launch-card">
+        <button id="open-voice-btn" type="button" class="btn-primary">
+          🎙️ Mở Trợ lý Giọng nói &amp; Camera
+        </button>
+        <p class="sp-hint">
+          Mở cửa sổ Trợ lý AI riêng bên cạnh để trò chuyện tiếng Việt/đa ngôn ngữ và giơ giấy tờ trước Camera (trình duyệt sẽ xin quyền Micro/Camera riêng trên trang đó).
+        </p>
+
+        <details class="sp-config">
+          <summary>⚙️ Địa chỉ web Trợ lý AI (đổi khi đưa lên mạng)</summary>
+          <div class="sp-url-row">
+            <input
+              id="app-url-input"
+              type="url"
+              placeholder="http://localhost:5173 hoặc https://...vercel.app"
+            />
+            <button id="save-url-btn" type="button" class="btn-soft">Lưu</button>
+          </div>
+          <div id="url-status" class="sp-status"></div>
+        </details>
+      </section>
+
+      <!-- Cảnh báo an toàn VNeID -->
+      <section class="sp-safe-box">
+        🔒 <strong>An toàn VNeID:</strong> Chỉ đăng nhập tài khoản VNeID trực tiếp trên trang chính thức <strong>dichvucong.gov.vn</strong>. Tiện ích này <strong>không</strong> đọc mật khẩu, CCCD hay thông tin cá nhân trên trang. Tổng đài DVC Quốc gia: <strong>18001096</strong>.
+      </section>
+
+      <!-- Tra cứu nhanh 8 thủ tục phổ biến -->
+      <section class="sp-card">
+        <div class="sp-sec-head">
+          <h2>📋 Hướng dẫn nhanh thủ tục</h2>
+        </div>
+        <input
+          id="proc-search"
+          type="search"
+          class="sp-search"
+          placeholder="Tìm nhanh: CCCD, khai sinh, tạm trú, đất đai..."
+        />
+        <div id="proc-list" class="sp-proc-list"></div>
+      </section>
+    </main>
+
+    <footer class="sp-footer">
+      Hỗ trợ kỹ thuật: Kim Tuyến • 0899661982 – 0912083018
+    </footer>
+
+    <script src="sidepanel.js"></script>
+  </body>
+</html>
