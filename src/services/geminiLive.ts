@@ -156,6 +156,7 @@ export class KioskGeminiLiveClient {
   private isMicMuted = false;
   private isPttActive = false;
   private isSpeaking = false;
+  private gateWasBlocked = false;
   private noiseMode: NoiseFilterMode = 'smart_focus';
   private shouldForwardMicAudio?: () => boolean;
   private currentUserText = '';
@@ -196,6 +197,7 @@ export class KioskGeminiLiveClient {
     this.isDisconnecting = false;
     this.callbacks = options.callbacks || {};
     this.isMuted = Boolean(options.muted);
+    this.gateWasBlocked = false;
     this.noiseMode = options.noiseMode;
     this.shouldForwardMicAudio = options.shouldForwardMicAudio;
     this.currentUserText = '';
@@ -405,21 +407,27 @@ export class KioskGeminiLiveClient {
       const rms = Math.sqrt(sum / Math.max(1, data.length));
       const level = Math.min(1, rms * 6);
 
-      // Chế độ smart_focus -> chỉ chặn khi Camera xác nhận không có người đứng trước mặt
-      // (KHÔNG cắt cứng rms < 0.012 vì nhiều micro laptop thu giọng nhỏ 0.004-0.011 sẽ bị mất tiếng!)
+      // Chế độ smart_focus -> chỉ chặn khi Camera có nhận diện mặt thật xác nhận không có người đối diện.
+      // KHÔNG cắt cứng rms < 0.0015 vì Gemini Live VAD cần khung âm thanh liên tục (cả khoảng lặng cuối câu)
+      // để tự nhận biết bạn vừa nói xong và trả lời ngay!
       if (this.noiseMode === 'smart_focus') {
-        if (this.shouldForwardMicAudio && !this.shouldForwardMicAudio()) {
+        const allow = !this.shouldForwardMicAudio || this.shouldForwardMicAudio();
+        if (!allow) {
+          if (!this.gateWasBlocked) {
+            this.gateWasBlocked = true;
+            try { this.session.sendRealtimeInput({ audioStreamEnd: true }); } catch {}
+          }
           if (performance.now() - this.lastMicEmitTs > 150) {
             this.lastMicEmitTs = performance.now();
             this.callbacks.onMicVolume?.(0);
           }
           return;
         }
-        if (rms < 0.0015) return; // Chỉ cắt nhiễu điện nền tuyệt đối
+        this.gateWasBlocked = false;
       }
 
       const now = performance.now();
-      if (now - this.lastMicEmitTs > 100) {
+      if (now - this.lastMicEmitTs > 85) {
         this.lastMicEmitTs = now;
         this.callbacks.onMicVolume?.(level);
       }

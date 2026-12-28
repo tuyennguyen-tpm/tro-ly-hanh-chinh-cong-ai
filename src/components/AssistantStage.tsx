@@ -234,6 +234,19 @@ export const AssistantStage: React.FC<AssistantStageProps> = React.memo(({
 
       {/* Live Bilingual / Dialogue Subtitle Bar */}
       <div className="stage-subtitles">
+        {isLive && (
+          <div className="mic-meter-row">
+            <span className="mic-meter-label">
+              {micLevel > 0.06 ? '🟢 Đang thu giọng bạn' : '🎙️ Tín hiệu Micro'}
+            </span>
+            <div className="mic-meter-track">
+              <div
+                className="mic-meter-fill"
+                style={{ width: `${Math.min(100, Math.round(micLevel * 100))}%` }}
+              />
+            </div>
+          </div>
+        )}
         {userSubtitle && (
           <div className="sub-line user">
             <strong>Bạn nói:</strong> {userSubtitle}

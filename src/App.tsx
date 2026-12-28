@@ -65,6 +65,7 @@ export function App() {
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [installHint, setInstallHint] = useState('');
   const pendingQuestionRef = useRef<string | null>(null);
+  const pendingPhotoRef = useRef<{ base64: string; prompt: string } | null>(null);
   const [interpTurns, setInterpTurns] = useState<TranscriptTurn[]>([]);
   const [adminOpen, setAdminOpen] = useState(false);
 
@@ -317,9 +318,18 @@ ${c.extraKnowledge ? `THÔNG TIN BỔ SUNG:\n${c.extraKnowledge}` : ''}`;
           setIsLive(true);
           setIsConnecting(false);
           setLiveSubtitle(detail || 'Đã sẵn sàng!');
+          const pendingPhoto = pendingPhotoRef.current;
+          pendingPhotoRef.current = null;
           const pending = pendingQuestionRef.current;
           pendingQuestionRef.current = null;
-          if (pending) {
+          if (pendingPhoto) {
+            window.setTimeout(() => {
+              geminiRef.current?.sendVideoFrame(pendingPhoto.base64);
+              window.setTimeout(() => {
+                geminiRef.current?.sendText(pendingPhoto.prompt, true);
+              }, 260);
+            }, 350);
+          } else if (pending) {
             window.setTimeout(() => {
               getActiveVoiceClient()?.sendText(pending, true);
             }, 320);
@@ -443,6 +453,21 @@ ${c.extraKnowledge ? `THÔNG TIN BỔ SUNG:\n${c.extraKnowledge}` : ''}`;
       return;
     }
     client.sendText(clean, true);
+  }, [isConnecting, startSession]);
+
+  const handleSendPhotoQuestion = useCallback(async (base64Jpeg: string, promptText: string) => {
+    setUserSubtitle('📸 Đã gửi ảnh chỗ đang vướng để AI xem...');
+    if (geminiRef.current?.connected) {
+      geminiRef.current.sendVideoFrame(base64Jpeg);
+      window.setTimeout(() => {
+        geminiRef.current?.sendText(promptText, true);
+      }, 220);
+      return;
+    }
+    pendingPhotoRef.current = { base64: base64Jpeg, prompt: promptText };
+    if (!isConnecting) {
+      await startSession();
+    }
   }, [isConnecting, startSession]);
 
   const handleOpenVoiceMic = useCallback(() => {
@@ -729,6 +754,7 @@ ${c.extraKnowledge ? `THÔNG TIN BỔ SUNG:\n${c.extraKnowledge}` : ''}`;
                 setCurrentStepIndex(0);
               }}
               onAskFollowUp={(t) => void askQuickText(t)}
+              onSendPhotoQuestion={(b64, prompt) => void handleSendPhotoQuestion(b64, prompt)}
               onOpenVoiceMic={handleOpenVoiceMic}
             />
           ) : (

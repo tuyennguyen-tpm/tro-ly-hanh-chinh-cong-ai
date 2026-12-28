@@ -203,6 +203,32 @@ html, body, #root {
 .sub-line.user { color: #6ee7b7; font-size: 0.78rem; }
 .sub-line.ai { color: #f8fafc; font-weight: 600; }
 
+.mic-meter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.mic-meter-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #93c5fd;
+  white-space: nowrap;
+}
+.mic-meter-track {
+  flex: 1;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.mic-meter-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #10b981, #facc15);
+  border-radius: 999px;
+  transition: width 90ms linear;
+}
+
 .control-bar { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
 .btn-main {
   display: inline-flex; align-items: center; gap: 7px;
@@ -870,4 +896,207 @@ html, body, #root {
   .icon-home-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+
+/* ====== Hỏi nhanh từng câu + Đọc to + Chụp ảnh hỏi AI (thân thiện người lớn tuổi) ====== */
+.proc-view-tabs.three-tabs {
+  grid-template-columns: repeat(3, 1fr);
+}
+@media (max-width: 420px) {
+  .proc-view-tabs.three-tabs button {
+    font-size: 0.72rem;
+    padding: 7px 5px;
+    gap: 3px;
+  }
+}
+
+.interview-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.interview-q-box {
+  background: #f8fbff;
+  border: 2px solid var(--civic-blue);
+  border-radius: 16px;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.interview-q-text {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.45;
+}
+
+.btn-read-aloud {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  align-self: flex-start;
+  border: 1.5px solid #0284c7;
+  background: #e0f2fe;
+  color: #075985;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.btn-read-aloud.compact {
+  padding: 5px 10px;
+  font-size: 0.74rem;
+}
+.btn-read-aloud.speaking {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #fff;
+}
+
+.interview-options {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.interview-opt-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  background: #fff;
+  border: 2px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 14px 14px;
+  cursor: pointer;
+  transition: border-color 130ms ease, background 130ms ease, transform 100ms ease;
+}
+.interview-opt-btn:hover {
+  border-color: var(--civic-blue);
+  background: #eff6ff;
+}
+.interview-opt-btn:active {
+  transform: scale(0.985);
+}
+.opt-emoji {
+  font-size: 1.5rem;
+  flex-shrink: 0;
+}
+.opt-label {
+  flex: 1;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.3;
+}
+
+.interview-result {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.result-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #ecfdf5;
+  border: 2px solid #6ee7b7;
+  border-radius: 14px;
+  padding: 11px 13px;
+}
+.result-banner strong {
+  display: block;
+  font-size: 0.9rem;
+  color: #065f46;
+}
+.result-banner span {
+  font-size: 0.78rem;
+  color: #047857;
+}
+.result-read-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.result-tips-box {
+  background: #fffbeb;
+  border: 1.5px solid #fcd34d;
+  border-radius: 12px;
+  padding: 10px 12px;
+  color: #92400e;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.result-tips-box h4 {
+  margin: 0 0 5px;
+  font-size: 0.84rem;
+}
+.result-tips-box ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.result-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+@media (max-width: 480px) {
+  .result-actions { grid-template-columns: 1fr; }
+}
+
+.photo-help-box {
+  background: #f0f9ff;
+  border: 1.5px dashed #0284c7;
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.btn-photo-ask {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  border: none;
+  border-radius: 11px;
+  padding: 11px 12px;
+  background: linear-gradient(135deg, #0284c7, #0b4ea2);
+  color: #fff;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.photo-safe-tip {
+  font-size: 0.72rem;
+  color: #075985;
+  line-height: 1.35;
+}
+.photo-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.photo-thumb {
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid #bae6fd;
+  flex-shrink: 0;
+}
+.photo-note-txt {
+  font-size: 0.77rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.35;
 }
