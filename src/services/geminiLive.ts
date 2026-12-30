@@ -30,6 +30,7 @@ export interface KioskLiveOptions {
   systemInstruction: string;
   noiseMode: NoiseFilterMode;
   procedureIds: string[];
+  micDeviceId?: string;
   muted?: boolean;
   /** Cho phép kiểm tra xem có người đứng trước camera để lọc tạp âm xung quanh */
   shouldForwardMicAudio?: () => boolean;
@@ -213,6 +214,38 @@ export class KioskGeminiLiveClient {
 
     this.callbacks.onStateChange?.('connecting', 'Đang kết nối Trợ lý AI...');
 
+    // 1. Xin quyền Micro & mở AudioContext NGAY trong cử chỉ click của người dùng
+    // (đặc biệt quan trọng trên Windows Chrome/Edge để không bị treo AudioContext hoặc mất tiếng!)
+    try {
+      const baseAudio: MediaTrackConstraints = {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        channelCount: 1,
+      };
+      const preferredId = (options.micDeviceId || '').trim();
+      try {
+        this.mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: preferredId ? { ...baseAudio, deviceId: { exact: preferredId } } : baseAudio,
+          video: false,
+        });
+      } catch (firstErr: any) {
+        if (preferredId && /OverconstrainedError|NotFoundError/i.test(String(firstErr?.name || ''))) {
+          this.mediaStream = await navigator.mediaDevices.getUserMedia({ audio: baseAudio, video: false });
+        } else {
+          throw firstErr;
+        }
+      }
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      // Dùng sampleRate gốc của phần cứng (VD: 48000Hz trên Windows) rồi tự downsample về 16kHz —
+      // tránh lỗi một số driver Realtek/USB/Bluetooth trả về khung toàn số 0 khi ép { sampleRate: 16000 }!
+      this.captureCtx = new AudioCtx();
+      if (this.captureCtx.state === 'suspended') await this.captureCtx.resume();
+    } catch (micErr: any) {
+      this.callbacks.onError?.(formatMicErrorMessage(micErr));
+      // Vẫn cho phép kết nối để người dùng có thể gõ hoặc bấm thẻ thủ tục
+    }
+
     try {
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
       this.playbackCtx = new AudioCtx({ sampleRate: 24000 });
@@ -258,9 +291,11 @@ export class KioskGeminiLiveClient {
     }
 
     this.callbacks.onStateChange?.('connected', 'Trợ lý đã sẵn sàng phục vụ!');
-    void this.startMicCapture().catch((err: any) => {
-      this.callbacks.onError?.(formatMicErrorMessage(err));
-    });
+    if (this.mediaStream && this.captureCtx) {
+      void this.startMicCapture().catch((err: any) => {
+        this.callbacks.onError?.(formatMicErrorMessage(err));
+      });
+    }
     return true;
   }
 
@@ -386,12 +421,16 @@ export class KioskGeminiLiveClient {
   }
 
   private async startMicCapture(): Promise<void> {
-    this.mediaStream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
-      video: false,
-    });
-    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-    this.captureCtx = new AudioCtx({ sampleRate: 16000 });
+    if (!this.mediaStream) {
+      this.mediaStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+        video: false,
+      });
+    }
+    if (!this.captureCtx) {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      this.captureCtx = new AudioCtx();
+    }
     if (this.captureCtx.state === 'suspended') await this.captureCtx.resume();
     this.sourceNode = this.captureCtx.createMediaStreamSource(this.mediaStream);
     const inputRate = this.captureCtx.sampleRate;

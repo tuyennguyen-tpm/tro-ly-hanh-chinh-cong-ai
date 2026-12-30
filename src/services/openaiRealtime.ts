@@ -9,6 +9,7 @@ export interface OpenAiRealtimeOptions {
   systemInstruction: string;
   noiseMode: NoiseFilterMode;
   procedureIds: string[];
+  micDeviceId?: string;
   audioEl?: HTMLAudioElement | null;
   muted?: boolean;
   shouldForwardMicAudio?: () => boolean;
@@ -135,10 +136,25 @@ export class KioskOpenAiRealtimeClient {
       };
 
       try {
-        this.micStream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
-          video: false,
-        });
+        const baseAudio: MediaTrackConstraints = {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1,
+        };
+        const preferredId = (opts.micDeviceId || '').trim();
+        try {
+          this.micStream = await navigator.mediaDevices.getUserMedia({
+            audio: preferredId ? { ...baseAudio, deviceId: { exact: preferredId } } : baseAudio,
+            video: false,
+          });
+        } catch (firstErr: any) {
+          if (preferredId && /OverconstrainedError|NotFoundError/i.test(String(firstErr?.name || ''))) {
+            this.micStream = await navigator.mediaDevices.getUserMedia({ audio: baseAudio, video: false });
+          } else {
+            throw firstErr;
+          }
+        }
       } catch (micErr: any) {
         throw new Error(formatMicErrorMessage(micErr));
       }

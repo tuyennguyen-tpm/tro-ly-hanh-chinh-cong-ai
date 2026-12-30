@@ -47,6 +47,7 @@ export function App() {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [micLevel, setMicLevel] = useState(0);
   const [micMuted, setMicMuted] = useState(false);
+  const [micDevices, setMicDevices] = useState<MediaDeviceInfo[]>([]);
   const [pttHolding, setPttHolding] = useState(false);
 
   const [liveSubtitle, setLiveSubtitle] = useState('');
@@ -110,6 +111,27 @@ export function App() {
       .then((d) => { if (d) setServerStatus(d); })
       .catch(() => {});
   }, []);
+
+  // Liệt kê danh sách Micro trên máy tính để người dùng chọn đúng Micro (tránh chọn nhầm mic ảo/webcam tắt tiếng)
+  const refreshMicDevices = useCallback(async () => {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const list = await navigator.mediaDevices.enumerateDevices();
+      setMicDevices(list.filter((d) => d.kind === 'audioinput'));
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    void refreshMicDevices();
+    navigator.mediaDevices?.addEventListener?.('devicechange', refreshMicDevices);
+    return () => {
+      navigator.mediaDevices?.removeEventListener?.('devicechange', refreshMicDevices);
+    };
+  }, [refreshMicDevices]);
+
+  useEffect(() => {
+    if (isLive) void refreshMicDevices();
+  }, [isLive, refreshMicDevices]);
 
   // Lắng nghe sự kiện cài đặt ứng dụng thành Icon ngoài màn hình điện thoại / máy tính bảng (PWA)
   useEffect(() => {
@@ -441,6 +463,7 @@ ${c.extraKnowledge ? `THÔNG TIN BỔ SUNG:\n${c.extraKnowledge}` : ''}`;
           systemInstruction: buildSystemPrompt(),
           noiseMode: c.noiseMode,
           procedureIds: c.procedures.map((p) => p.id),
+          micDeviceId: c.micDeviceId,
           audioEl: openaiAudioRef.current,
           shouldForwardMicAudio: () => {
             if (!configRef.current.cameraFocusGateEnabled) return true;
@@ -460,6 +483,7 @@ ${c.extraKnowledge ? `THÔNG TIN BỔ SUNG:\n${c.extraKnowledge}` : ''}`;
           systemInstruction: buildSystemPrompt(),
           noiseMode: c.noiseMode,
           procedureIds: c.procedures.map((p) => p.id),
+          micDeviceId: c.micDeviceId,
           muted: simliAudioActiveRef.current,
           shouldForwardMicAudio: () => {
             if (!configRef.current.cameraFocusGateEnabled) return true;
@@ -722,7 +746,7 @@ ${c.extraKnowledge ? `THÔNG TIN BỔ SUNG:\n${c.extraKnowledge}` : ''}`;
             </button>
           </div>
 
-          {/* Chọn chế độ lọc tạp âm */}
+          {/* Chọn chế độ lọc tạp âm & chọn đúng Micro trên máy tính */}
           <div className="noise-strip">
             <span className="noise-label">Chống tạp âm:</span>
             {([
@@ -739,6 +763,30 @@ ${c.extraKnowledge ? `THÔNG TIN BỔ SUNG:\n${c.extraKnowledge}` : ''}`;
                 {m.text}
               </button>
             ))}
+
+            {micDevices.length > 0 && (
+              <select
+                className="noise-pill"
+                style={{ maxWidth: 220, cursor: 'pointer' }}
+                title="Chọn Micro sử dụng trên máy tính (nếu AI không nghe thấy, hãy đổi sang Micro khác)"
+                value={config.micDeviceId || ''}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  configRef.current = { ...configRef.current, micDeviceId: nextId };
+                  updateConfig({ micDeviceId: nextId });
+                  if (isLive) {
+                    void stopSession().then(() => void startSession());
+                  }
+                }}
+              >
+                <option value="">🎤 Micro mặc định của máy</option>
+                {micDevices.map((d, idx) => (
+                  <option key={d.deviceId || idx} value={d.deviceId}>
+                    🎤 {d.label || `Micro #${idx + 1}`}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           {errorBanner && (

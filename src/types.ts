@@ -52,6 +52,7 @@ export interface KioskConfig {
   noiseMode: NoiseFilterMode;
   cameraVisionEnabled: boolean;
   cameraFocusGateEnabled: boolean;
+  micDeviceId?: string;
 
   // Khóa AI & quản trị (hỗ trợ cả Gemini Live lẫn ChatGPT Realtime OpenAI!)
   aiProvider: AiProvider;
