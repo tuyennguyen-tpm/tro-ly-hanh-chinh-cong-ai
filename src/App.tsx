@@ -86,6 +86,7 @@ export function App() {
   const openaiRef = useRef<KioskOpenAiRealtimeClient | null>(null);
   const simliRef = useRef<KioskSimliClient | null>(null);
   const simliAudioActiveRef = useRef(false);
+  const citizenVideoRef = useRef<HTMLVideoElement | null>(null);
   const webrtcVideoRef = useRef<HTMLVideoElement | null>(null);
   const webrtcAudioRef = useRef<HTMLAudioElement | null>(null);
   const openaiAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -181,7 +182,7 @@ QUY TẮC HƯỚNG DẪN CÔNG DÂN:
 - Giao tiếp lễ phép, thân thiện, dễ hiểu như cán bộ một cửa tận tâm (xưng "em" hoặc "cháu" khi nói với người lớn tuổi; nói ngắn gọn, rõ ràng từng bước 1, 2, 3...).
 - TỰ ĐỘNG PHẢN HỒI ĐA NGÔN NGỮ: người dân nói tiếng nào (Việt, Anh, Trung, Hàn, Nhật, Pháp, Thái, Nga...), hãy **tự hiểu và trả lời ngay bằng chính ngôn ngữ đó**!
 - Khi người dân hỏi về 1 thủ tục cụ thể trong danh sách bên dưới: BẮT BUỘC gọi công cụ \`show_procedure_card\` với đúng \`procedure_id\` để hiện thẻ hướng dẫn, checklist giấy tờ & mã QR lên màn hình, đồng thời đọc tóm tắt rõ ràng nơi làm, giấy tờ chính và các bước.
-- Khi người dân giơ giấy tờ / căn cước / đơn từ trước Camera (nếu đang bật Camera): quan sát kỹ và nhận xét nhẹ nhàng, hướng dẫn chỗ cần điền/ký. Tuyệt đối KHÔNG yêu cầu người dân đọc to số CCCD nhạy cảm ở nơi đông người.
+- Khi Camera đang bật (bạn nhận được khung hình trực tiếp mỗi giây từ Camera phía trước): bạn CÓ THỂ NHÌN THẤY trực tiếp người đang trò chuyện và mọi vật/giấy tờ trước ống kính. Nếu người dân hỏi "có nhìn thấy tôi không", "tôi mặc áo màu gì", "tôi đang cầm gì" hoặc giơ giấy tờ/căn cước/đơn từ trước Camera, hãy quan sát kỹ khung hình mới nhất và trả lời tự nhiên, chính xác, lịch sự; hướng dẫn chỗ cần điền/ký. Tuyệt đối KHÔNG yêu cầu người dân đọc to số CCCD nhạy cảm ở nơi đông người.
 - Bạn chỉ hướng dẫn tra cứu (không thay thế cán bộ tiếp nhận, xét duyệt hồ sơ). Nếu thủ tục đặc thù chưa có trong kho, hãy hướng dẫn người dân đến quầy Một cửa hoặc gọi số hỗ trợ ${c.supportPhone}.
 - Khi được hỏi giờ giấc / thứ ngày, gọi \`get_current_vietnam_time\`.${antiNoiseRule}${stepCtx}
 
@@ -191,62 +192,97 @@ ${procText}
 ${c.extraKnowledge ? `THÔNG TIN BỔ SUNG:\n${c.extraKnowledge}` : ''}`;
   }, []);
 
-  // Bật / tắt Camera công dân
-  const toggleCamera = useCallback(async () => {
-    if (cameraStream) {
-      cameraStream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
-      setCameraStream(null);
-      setPresence({ personInFront: true, confidence: 'idle', faceCount: 0 });
-      return;
-    }
+  // Đảm bảo mở Camera công dân (dùng lại stream nếu đã bật)
+  const ensureCameraStream = useCallback(async (silent = false): Promise<MediaStream | null> => {
+    if (cameraStreamRef.current) return cameraStreamRef.current;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
         audio: false,
       });
+      cameraStreamRef.current = stream;
       setCameraStream(stream);
+      return stream;
     } catch (err: any) {
-      setErrorBanner(`Không mở được Camera: ${err?.message || err}`);
+      if (!silent) setErrorBanner(`Không mở được Camera: ${err?.message || err}`);
+      return null;
     }
-  }, [cameraStream]);
+  }, []);
 
-  // Theo dõi sự hiện diện người đối diện qua Camera & gửi khung hình cho AI nhìn (nếu bật Vision)
+  // Bật / tắt Camera công dân
+  const toggleCamera = useCallback(async () => {
+    if (cameraStreamRef.current) {
+      cameraStreamRef.current.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+      cameraStreamRef.current = null;
+      setCameraStream(null);
+      setPresence({ personInFront: true, confidence: 'idle', faceCount: 0 });
+      return;
+    }
+    const stream = await ensureCameraStream(false);
+    if (stream && !configRef.current.cameraVisionEnabled) {
+      updateConfig({ cameraVisionEnabled: true });
+    }
+  }, [ensureCameraStream, updateConfig]);
+
+  // Theo dõi sự hiện diện người đối diện qua Camera & gửi khung hình trực tiếp cho AI nhìn (Gemini Live)
   useEffect(() => {
     if (!cameraStream) return;
-    const video = document.createElement('video');
-    video.muted = true;
-    video.playsInline = true;
-    video.srcObject = cameraStream;
-    void video.play().catch(() => {});
+
+    // Ưu tiên đọc từ thẻ <video> thật đang gắn trong DOM (citizenVideoRef) để tránh bị trình duyệt tạm dừng giải mã
+    const fallbackVideo = document.createElement('video');
+    fallbackVideo.muted = true;
+    fallbackVideo.playsInline = true;
+    fallbackVideo.srcObject = cameraStream;
+    void fallbackVideo.play().catch(() => {});
 
     const tracker = new CitizenPresenceTracker();
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
-    let visionTick = 0;
+    let lastVisionSentTs = 0;
+
+    const getReadyVideo = (): HTMLVideoElement | null => {
+      const domVideo = citizenVideoRef.current;
+      if (domVideo && domVideo.readyState >= 2 && domVideo.videoWidth > 0) return domVideo;
+      if (fallbackVideo.readyState >= 2 && fallbackVideo.videoWidth > 0) return fallbackVideo;
+      return null;
+    };
+
+    const pushVisionFrame = () => {
+      if (!isLive || !configRef.current.cameraVisionEnabled || !ctx || !geminiRef.current?.connected) return;
+      const vid = getReadyVideo();
+      if (!vid) return;
+      const maxW = 640;
+      const scale = Math.min(1, maxW / vid.videoWidth);
+      const w = Math.max(160, Math.round(vid.videoWidth * scale));
+      const h = Math.max(90, Math.round(vid.videoHeight * scale));
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      ctx.drawImage(vid, 0, 0, w, h);
+      const base64 = canvas.toDataURL('image/jpeg', 0.72).split(',')[1];
+      if (base64 && geminiRef.current.sendVideoFrame(base64)) {
+        lastVisionSentTs = performance.now();
+      }
+    };
+
+    // Gửi ngay khung hình đầu tiên ngay khi phiên live kết nối & camera sẵn sàng
+    const warmupTimer = window.setTimeout(pushVisionFrame, 350);
 
     const timer = window.setInterval(async () => {
-      if (video.readyState < 2 || !video.videoWidth) return;
-      const res = await tracker.check(video);
+      const vid = getReadyVideo();
+      if (!vid) return;
+      const res = await tracker.check(vid);
       setPresence(res);
 
-      // Cứ ~1.8 giây gửi 1 khung hình nhẹ (512px) nếu đang bật AI nhìn Camera (Gemini Live)
-      visionTick++;
-      if (isLive && configRef.current.cameraVisionEnabled && visionTick % 3 === 0 && ctx && geminiRef.current?.connected) {
-        const maxW = 512;
-        const scale = Math.min(1, maxW / video.videoWidth);
-        const w = Math.max(160, Math.round(video.videoWidth * scale));
-        const h = Math.max(90, Math.round(video.videoHeight * scale));
-        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-        ctx.drawImage(video, 0, 0, w, h);
-        const base64 = canvas.toDataURL('image/jpeg', 0.6).split(',')[1];
-        if (base64) geminiRef.current.sendVideoFrame(base64);
+      // Gửi đều đặn 1 khung hình / giây khi đang đàm thoại và bật AI nhìn Camera
+      if (performance.now() - lastVisionSentTs >= 950) {
+        pushVisionFrame();
       }
-    }, 600);
+    }, 500);
 
     return () => {
+      window.clearTimeout(warmupTimer);
       window.clearInterval(timer);
       tracker.reset();
-      video.srcObject = null;
+      fallbackVideo.srcObject = null;
     };
   }, [cameraStream, isLive]);
 
@@ -272,6 +308,11 @@ ${c.extraKnowledge ? `THÔNG TIN BỔ SUNG:\n${c.extraKnowledge}` : ''}`;
     setIsConnecting(true);
     const c = configRef.current;
     const useOpenAi = (c.aiProvider || 'gemini') === 'openai';
+
+    // 0. Tự động mở Camera khi đang bật "AI nhìn Camera" (nếu máy không có Cam vẫn đàm thoại giọng nói bình thường)
+    if (!useOpenAi && c.cameraVisionEnabled && !cameraStreamRef.current) {
+      void ensureCameraStream(true);
+    }
 
     // 1. Khởi động MC Ảo Simli HD (hiện kết nối âm thanh trực tiếp với Gemini Live)
     const useServerProxy = serverStatus.hasSimli && !c.simliApiKey.trim();
@@ -437,7 +478,7 @@ ${c.extraKnowledge ? `THÔNG TIN BỔ SUNG:\n${c.extraKnowledge}` : ''}`;
     } finally {
       setIsConnecting(false);
     }
-  }, [buildSystemPrompt, serverStatus.hasOpenAi, serverStatus.hasSimli]);
+  }, [buildSystemPrompt, ensureCameraStream, serverStatus.hasOpenAi, serverStatus.hasSimli]);
 
   const askQuickText = useCallback(async (text: string) => {
     const clean = text.trim();
@@ -602,6 +643,7 @@ ${c.extraKnowledge ? `THÔNG TIN BỔ SUNG:\n${c.extraKnowledge}` : ''}`;
             simliStatus={simliStatus}
             cameraStream={cameraStream}
             presence={presence}
+            citizenVideoRef={citizenVideoRef}
             webrtcVideoRef={webrtcVideoRef}
             webrtcAudioRef={webrtcAudioRef}
           />

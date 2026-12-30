@@ -15,6 +15,7 @@ interface AssistantStageProps {
   simliStatus: string;
   cameraStream: MediaStream | null;
   presence: PresenceResult;
+  citizenVideoRef: React.RefObject<HTMLVideoElement | null>;
   webrtcVideoRef: React.RefObject<HTMLVideoElement | null>;
   webrtcAudioRef: React.RefObject<HTMLAudioElement | null>;
 }
@@ -43,10 +44,10 @@ export const AssistantStage: React.FC<AssistantStageProps> = React.memo(({
   simliStatus,
   cameraStream,
   presence,
+  citizenVideoRef,
   webrtcVideoRef,
   webrtcAudioRef,
 }) => {
-  const citizenVideoRef = useRef<HTMLVideoElement | null>(null);
   const idleVideoRef = useRef<HTMLVideoElement | null>(null);
   const speakVideoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -217,7 +218,12 @@ export const AssistantStage: React.FC<AssistantStageProps> = React.memo(({
               )}
             </div>
             {config.cameraVisionEnabled && isLive && (
-              <div className="vision-tag"><Eye size={10} /> AI nhìn Cam</div>
+              <div className="vision-tag">
+                <Eye size={10} />{' '}
+                {(config.aiProvider || 'gemini') === 'openai'
+                  ? 'Đổi sang Gemini để nhìn'
+                  : 'AI đang nhìn bạn'}
+              </div>
             )}
           </div>
         )}

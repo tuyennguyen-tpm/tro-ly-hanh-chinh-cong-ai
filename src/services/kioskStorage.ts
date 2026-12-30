@@ -22,7 +22,7 @@ export const DEFAULT_KIOSK_CONFIG: KioskConfig = {
   simliFaceId: '',
 
   noiseMode: 'smart_focus',
-  cameraVisionEnabled: false,
+  cameraVisionEnabled: true,
   cameraFocusGateEnabled: true,
 
   aiProvider: 'gemini',

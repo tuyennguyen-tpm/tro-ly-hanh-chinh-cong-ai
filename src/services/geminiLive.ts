@@ -624,7 +624,10 @@ export class KioskGeminiLiveClient {
     try {
       this.session.sendRealtimeInput({ video: { data: base64Jpeg, mimeType: 'image/jpeg' } });
       return true;
-    } catch { return false; }
+    } catch (err) {
+      console.warn('[GeminiLive] Gửi khung hình Camera thất bại:', err);
+      return false;
+    }
   }
 
   public async disconnect(): Promise<void> {
